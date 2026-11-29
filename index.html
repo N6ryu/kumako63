@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#153b5d">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="第63回熊工定期演奏会・吹奏楽部後援会会員先行予約のご案内。お申し込みに必要な準備と手順をご案内します。">
+  <title>後援会会員先行予約｜第63回 熊工定期演奏会</title>
+  <style>
+    :root {
+      --navy: #173c5d;
+      --navy-dark: #0e2b45;
+      --navy-soft: #eaf2f8;
+      --gold: #bd9753;
+      --ink: #1a2d3d;
+      --muted: #4e6476;
+      --line: #d6e1e8;
+      --paper: #ffffff;
+      --bg: #f4f7f9;
+      --focus: #f3bd45;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--bg);
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, "Noto Sans JP", system-ui, sans-serif;
+      font-size: 17px;
+      line-height: 1.85;
+      -webkit-text-size-adjust: 100%;
+    }
+    a { color: var(--navy); }
+    a:focus-visible { outline: 4px solid var(--focus); outline-offset: 4px; }
+    .skip {
+      position: absolute; top: -100px; left: 12px; z-index: 10;
+      background: white; color: var(--navy); padding: 10px 18px;
+    }
+    .skip:focus { top: 12px; }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, var(--navy-dark), #234f72 72%, #345b78);
+      color: #fff;
+      padding: 38px 20px 45px;
+      text-align: center;
+    }
+    .hero::before, .hero::after {
+      content: "";
+      position: absolute; width: 260px; height: 260px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 50%; pointer-events: none;
+    }
+    .hero::before { top: -186px; left: -90px; }
+    .hero::after { right: -130px; bottom: -185px; }
+    .hero-inner { position: relative; z-index: 1; max-width: 760px; margin: auto; }
+    .school { margin: 0 0 10px; color: #e3eefa; font-size: .86rem; letter-spacing: .09em; }
+    .eyebrow { margin: 0; color: #f7dcaa; font-weight: 700; letter-spacing: .1em; font-size: .94rem; }
+    h1 { font-size: clamp(1.7rem, 6vw, 2.55rem); line-height: 1.4; margin: 8px 0 15px; letter-spacing: .035em; }
+    .hero p.lead { font-size: 1.02rem; margin: 0 auto; max-width: 34em; }
+    .gold-rule { display: block; width: 80px; height: 3px; margin: 20px auto 0; background: var(--gold); border-radius: 3px; }
+    .container { width: min(100% - 30px, 860px); margin: -22px auto 60px; position: relative; }
+    .panel {
+      background: var(--paper); border-radius: 16px;
+      padding: clamp(20px, 4vw, 34px);
+      margin-bottom: 19px;
+      box-shadow: 0 5px 20px rgba(13, 47, 72, .07);
+      border: 1px solid #e2e9ef;
+    }
+    .intro { border-top: 5px solid var(--gold); }
+    .intro h2 { font-size: 1.35rem; margin: 0 0 10px; }
+    .intro p { margin: 0 0 16px; }
+    .facts { display: grid; grid-template-columns: repeat(3,1fr); gap: 0; margin: 20px 0; border-block: 1px solid var(--line); }
+    .fact { padding: 12px 7px; text-align: center; }
+    .fact + .fact { border-left: 1px solid var(--line); }
+    .fact small { display: block; color: var(--muted); font-size: .8rem; line-height: 1.5; }
+    .fact strong { display: block; font-size: 1.18rem; line-height: 1.5; color: var(--navy); }
+    .cta {
+      display: flex; align-items: center; justify-content: center; gap: .65em;
+      min-height: 64px; width: 100%;
+      color: #fff; background: #174f7b; border-radius: 11px;
+      padding: 14px 18px; text-align: center;
+      text-decoration: none; font-size: 1.22rem; font-weight: 800;
+      line-height: 1.45;
+      box-shadow: 0 4px 0 #0d3151;
+      transition: background .15s, transform .15s;
+    }
+    .cta:hover { background: #0d3d66; }
+    .cta:active { transform: translateY(2px); box-shadow: 0 2px 0 #0d3151; }
+    .cta svg { flex: none; }
+    .under-cta { color: var(--muted); font-size: .82rem; text-align: center; margin: 12px 0 0 !important; }
+    h2.section-title {
+      margin: 0 0 17px; color: var(--navy);
+      font-size: clamp(1.24rem, 4vw, 1.5rem); line-height: 1.5;
+      padding-bottom: 10px; border-bottom: 2px solid var(--line);
+    }
+    .check-list, .step-list { list-style: none; margin: 0; padding: 0; }
+    .check-list li { display: flex; gap: 12px; padding: 12px 0; }
+    .check-list li + li { border-top: 1px solid #edf1f4; }
+    .check {
+      flex: none; display: grid; place-items: center; width: 27px; height: 27px;
+      background: var(--navy-soft); border: 1px solid #b4cfdf;
+      color: var(--navy); border-radius: 50%; font-size: .85rem;
+      margin-top: 3px;
+    }
+    .check-list strong, .step-list strong { display: block; color: var(--ink); }
+    .sub { display: block; color: var(--muted); font-size: .92rem; }
+    .step-list { counter-reset: procedure; }
+    .step-list li { display: flex; gap: 14px; padding: 13px 0; }
+    .step-list li + li { border-top: 1px solid #edf1f4; }
+    .step-list li::before {
+      counter-increment: procedure; content: counter(procedure);
+      display: grid; place-items: center;
+      width: 36px; height: 36px; flex: 0 0 36px;
+      border-radius: 50%; background: var(--navy); color: white; font-weight: 800;
+      line-height: 1; margin-top: 1px;
+    }
+    .note { padding: 14px 17px; background: #fff9e9; border-left: 4px solid var(--gold); border-radius: 7px; font-size: .94rem; }
+    .note strong { color: #684715; }
+    .note p { margin: 4px 0 0; }
+    .rules { padding-left: 1.15em; margin: 0; }
+    .rules li { padding: 4px 0; }
+    .rules li::marker { color: var(--navy); }
+    .end { text-align: center; }
+    .end p { margin: 0 0 19px; }
+    footer { text-align: center; color: #566e7e; font-size: .81rem; padding: 6px 22px 28px; }
+    footer p { margin: 5px 0; }
+    @media (max-width: 600px) {
+      body { font-size: 16px; }
+      .hero { padding: 31px 15px 39px; }
+      .hero p.lead { font-size: .97rem; }
+      .container { width: calc(100% - 20px); margin-top: -17px; }
+      .panel { padding: 21px 18px; border-radius: 12px; }
+      .facts { margin: 17px 0; }
+      .fact strong { font-size: 1.04rem; }
+      .fact small { font-size: .72rem; }
+      .cta { font-size: 1.12rem; min-height: 68px; }
+      .school { font-size: .76rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+    }
+    @media print {
+      body { background: white; }
+      .hero { background: white; color: black; padding: 10px 0; }
+      .school, .eyebrow { color: black; }
+      .gold-rule { display: none; }
+      .container { margin: 0 auto; }
+      .panel { box-shadow: none; break-inside: avoid; }
+      .cta { background: white; color: #000; box-shadow: none; border: 2px solid #000; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">本文へ移動</a>
+  <header class="hero">
+    <div class="hero-inner">
+      <p class="school">熊本県立熊本工業高等学校 吹奏楽部</p>
+      <p class="eyebrow">第63回 熊工定期演奏会</p>
+      <h1>後援会会員<br>先行予約のご案内</h1>
+      <p class="lead">ご希望の座席を、スマートフォンやパソコンからお選びいただけます。</p>
+      <span class="gold-rule" aria-hidden="true"></span>
+    </div>
+  </header>
+
+  <main id="main" class="container">
+    <section class="panel intro" aria-labelledby="intro-title">
+      <h2 id="intro-title">お申込みはこちらから</h2>
+      <p>吹奏楽部後援会の会員様専用ページです。お手元に<span class="em">ご案内ハガキ</span>をご用意のうえ、お進みください。</p>
+      <div class="facts" aria-label="申込概要">
+        <div class="fact"><small>チケット料金</small><strong>1,500円／枚</strong></div>
+        <div class="fact"><small>お申込み上限</small><strong>１会員２枚</strong></div>
+        <div class="fact"><small>座席</small><strong>全席指定</strong></div>
+      </div>
+      <a class="cta" href="https://script.google.com/macros/s/AKfycbxr9C1BkbuQjGIZL78YzqwkeMelO82O6CwGfX6ljGeHXipYgMGJk-tgHwFg2IE1ueERoQ/exec" aria-label="後援会会員先行予約の申込み画面へ進む（Googleの予約システムを開きます）">
+        申込み画面へ進む
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7"/></svg>
+      </a>
+      <p class="under-cta">ボタンを押すと、Googleの予約画面へ移動します。<br>先行予約の受付日時は後援会からのご案内をご確認ください。</p>
+    </section>
+
+    <section class="panel" aria-labelledby="prepare-title">
+      <h2 id="prepare-title" class="section-title">お申込み前にご準備ください</h2>
+      <ul class="check-list">
+        <li><span class="check" aria-hidden="true">✓</span><div><strong>後援会から届いたご案内ハガキ</strong><span class="sub">名簿に登録された会員氏名と、先行販売パスコードを使用します。</span></div></li>
+        <li><span class="check" aria-hidden="true">✓</span><div><strong>メールを受信できる端末</strong><span class="sub">申込み途中にメール認証を行います。迷惑メールフォルダもご確認ください。</span></div></li>
+        <li><span class="check" aria-hidden="true">✓</span><div><strong>連絡先とお振込み名義</strong><span class="sub">携帯電話番号と、銀行振込時に使用する名義をご入力いただきます。</span></div></li>
+      </ul>
+    </section>
+
+    <section class="panel" aria-labelledby="steps-title">
+      <h2 id="steps-title" class="section-title">お申込みの流れ</h2>
+      <ol class="step-list">
+        <li><div><strong>会員氏名とパスコードを入力</strong><span class="sub">ハガキに記載された内容をご確認ください。姓と名の間のスペースは不要です。</span></div></li>
+        <li><div><strong>メールアドレスを確認</strong><span class="sub">届いたメールの認証番号を入力してください。</span></div></li>
+        <li><div><strong>座席を選択</strong><span class="sub">１階・２階の座席図から、２席まで選択できます。車いす席も、選択可能な区画は指定できます。</span></div></li>
+        <li><div><strong>内容を確認して仮予約を確定</strong><span class="sub">最終確認画面では、選択した座席を<strong>１分間</strong>仮押さえします。時間内に確定してください。</span></div></li>
+        <li><div><strong>メールを確認し、銀行振込</strong><span class="sub">仮予約後の案内をご確認のうえ、予約日の４日後23:59までにお振込みください。振込手数料は購入者負担です。</span></div></li>
+      </ol>
+    </section>
+
+    <section class="panel" aria-labelledby="notice-title">
+      <h2 id="notice-title" class="section-title">ご注意ください</h2>
+      <ul class="rules">
+        <li>お申込みは、<strong>後援会員名簿に記載された氏名</strong>で行ってください。</li>
+        <li>１会員につき２枚までとし、重複したお申込みはできません。</li>
+        <li>最終確認の１分間が経過すると座席の仮押さえは解除されます。あらためてお選びください。</li>
+        <li>仮予約の完了画面や確認メールは、入場用の正式なチケットではありません。</li>
+      </ul>
+      <div class="note" role="note" style="margin-top:19px">
+        <strong>メールが届かない場合</strong>
+        <p>入力したメールアドレスと、迷惑メールフォルダをご確認ください。認証番号や案内メールが見当たらない場合は、時間をおいて再度ご確認ください。</p>
+      </div>
+    </section>
+
+    <section class="panel end" aria-labelledby="ready-title">
+      <h2 id="ready-title" class="section-title">ご準備ができましたら</h2>
+      <p>こちらからお申込みください。</p>
+      <a class="cta" href="https://script.google.com/macros/s/AKfycbxr9C1BkbuQjGIZL78YzqwkeMelO82O6CwGfX6ljGeHXipYgMGJk-tgHwFg2IE1ueERoQ/exec">
+        申込み画面へ進む
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7"/></svg>
+      </a>
+      <p class="under-cta">この案内ページ自体では、氏名・メールアドレス等を入力しません。</p>
+    </section>
+  </main>
+  <footer>
+    <p>第63回 熊工定期演奏会</p>
+    <p>熊本県立熊本工業高等学校 吹奏楽部</p>
+    <p>お問い合わせ：<a href="tel:0963832105">096-383-2105</a></p>
+  </footer>
+</body>
+</html>
