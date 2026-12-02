@@ -1,5 +1,6 @@
-// IMPORTANT: Firebase Web設定とApp Checkのサイトキー（クライアント公開値）です。
-// 秘密鍵、会員名簿、個別コードは含めないでください。
+// IMPORTANT: このファイルをコピーして firebase-config.js を作成し、Firebase Console発行値を設定。
+// Firebase Web App ConfigとApp Check site keyはクライアント公開値（秘密鍵ではない）。
+// private key / service account / 会員名簿 / 個別認証コードは絶対に書かない。
 window.KUMAKO_FIREBASE_CONFIG = {
   firebaseConfig: {
     apiKey: 'AIzaSyDeYjRywRKuecgLiKfzTFWGQ6V5beePufM',
