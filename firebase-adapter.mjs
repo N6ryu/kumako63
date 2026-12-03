@@ -1,5 +1,5 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
-import {getAuth,sendSignInLinkToEmail,isSignInWithEmailLink,signInWithEmailLink,signOut} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import {getAuth,sendSignInLinkToEmail,isSignInWithEmailLink,signInWithEmailLink,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-functions.js';
 import {initializeAppCheck,ReCaptchaEnterpriseProvider} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js';
 export function createPresaleClient({firebaseConfig,appCheckSiteKey}) {
@@ -10,7 +10,7 @@ export function createPresaleClient({firebaseConfig,appCheckSiteKey}) {
  const fn=getFunctions(app,'asia-northeast1'),call=n=>httpsCallable(fn,n);
  const seats=call('seatAvailabilityV1'),mine=call('myReservationV1'),hold=call('holdSeatsV1'),confirm=call('confirmReservationV1'),release=call('releaseHoldV1'),claim=call('claimMemberV1'),members=call('myMembersV1');
  return {auth,isLink:()=>isSignInWithEmailLink(auth,location.href),user:()=>auth.currentUser,
-  async authReady(){if(typeof auth.authStateReady==='function')return auth.authStateReady();return new Promise(resolve=>{const off=auth.onAuthStateChanged(()=>{off();resolve()})})},
+  async authReady(){if(typeof auth.authStateReady==='function')return auth.authStateReady();return new Promise(resolve=>{let off=()=>{};off=onAuthStateChanged(auth,()=>{off();resolve()})})},
   sendLink:email=>sendSignInLinkToEmail(auth,email,{url:location.origin+location.pathname,handleCodeInApp:true}),
   async finishLink(email){if(!isSignInWithEmailLink(auth,location.href))throw Error('メールのログインリンクを開いてください。');return (await signInWithEmailLink(auth,email,location.href)).user;},
   logout:()=>signOut(auth),claim:async(data)=>(await claim(data)).data,
