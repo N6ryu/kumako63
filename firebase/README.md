@@ -3,13 +3,12 @@
 Firebase プロジェクトは kumako-63rd、作業ディレクトリは Cloud Shell の ~/kumako-firebase-test です。
 
 1. Firebase Extensions の「Trigger Email from Firestore」を設定します。既存インスタンスがある場合は再利用し、監視先が既定データベースの mail であること、送信用SMTPと差出人を確認します。mail はクライアントから読み書きできない設定が必要です。
-2. 下記のパッチを Cloud Shell で適用します。既存の会員登録や予約処理はファイル単位で上書きしません。
+2. 2026年12月4日に確認した Cloud Shell のコードには linkedMembers による複数会員対応があるため、presale.patch のみ適用します。既存の会員登録や予約処理はファイル単位で上書きしません。
 
 ~~~sh
 cd ~/kumako-firebase-test
-curl -fsSL https://raw.githubusercontent.com/N6ryu/kumako63/presale-test-dec10/firebase/multi-member.patch -o /tmp/multi-member.patch
 curl -fsSL https://raw.githubusercontent.com/N6ryu/kumako63/presale-test-dec10/firebase/presale.patch -o /tmp/presale.patch
-git apply --check /tmp/multi-member.patch /tmp/presale.patch && git apply /tmp/multi-member.patch /tmp/presale.patch
+git apply --check /tmp/presale.patch && git apply /tmp/presale.patch
 node --check functions/engine.cjs
 ~~~
 
