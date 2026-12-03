@@ -1,176 +1,393 @@
 --- a/functions/index.js
 +++ b/functions/index.js
-@@ -26,8 +26,9 @@
+@@ -26,8 +26,7 @@
  exports.holdSeatsV1=endpoint((ctx,data)=>engine.hold(ctx,data));
  exports.confirmReservationV1=endpoint((ctx,data)=>engine.confirm(ctx,data));
  exports.releaseHoldV1=endpoint((ctx,data)=>engine.release(ctx,data));
 -exports.myReservationV1=endpoint(ctx=>engine.status(ctx));
 -exports.seatAvailabilityV1=endpoint(ctx=>engine.availability(ctx));
+-
+-// Initial one-time binding: verified email + private member number/name/code.
 +exports.myReservationV1=endpoint((ctx,data)=>engine.status(ctx,data));
 +exports.seatAvailabilityV1=endpoint((ctx,data)=>engine.availability(ctx,data));
- 
- // Initial one-time binding: verified email + private member number/name/code.
-+exports.myMembersV1=endpoint(ctx=>engine.members(ctx));
++exports.myMembersV1=endpoint(ctx=>engine.listMembers(ctx));
  exports.claimMemberV1=endpoint((ctx,data)=>claimMember(ctx,data),{...options,secrets:['MEMBER_CODE_PEPPER']});
 --- a/functions/enrollment.cjs
 +++ b/functions/enrollment.cjs
-@@ -41,17 +41,26 @@
+@@ -1,7 +1,6 @@
+ 'use strict';
+-/** Verified Firebase email + member number/name + personal 4-digit PIN.
++/** Verified Firebase email + one or more member number/name/personal PIN records.
+  * Low-entropy PINs require a server-side pepper AND per-member throttling.
+- * Do not deploy without Secret Manager, App Check and an operational recovery path.
+  */
+ const crypto = require('node:crypto');
+ const {EngineError} = require('./engine.cjs');
+@@ -37,26 +36,29 @@
+   const auth=requireVerified(authInput);
+   const memberId=String(input?.memberId??'').normalize('NFKC').trim();
+   const name=normalizeName(input?.name);
+-  const pin=String(input?.code??'').normalize('NFKC').trim(); // keep as STRING; leading zero valid
++  const pin=String(input?.code??'').normalize('NFKC').trim();
    const generic='会員情報または認証番号を確認できません。事務局へお問い合わせください。';
    if(!/^[A-Za-z0-9_-]{1,40}$/.test(memberId)||!name||name.length>100||!/^\d{4}$/.test(pin))
      fail('invalid-argument',generic);
 -  const memberRef=db.doc(`members/${auth.uid}`);
-+  const primaryRef=db.doc(`members/${auth.uid}`);
++  const rootRef=db.doc(`members/${auth.uid}`);
++  const linkedRef=db.doc(`members/${auth.uid}/linkedMembers/${memberId}`);
    const inviteRef=db.doc(`memberInvites/${memberId}`);
    const uidAttempts=db.doc(`memberClaimAttempts/${auth.uid}`);
    const memberAttempts=db.doc(`memberClaimAttemptsById/${memberId}`);
    const result=await db.runTransaction(async tx=>{
     const now=clock();
-    const [memberSnap,inviteSnap,uidSnap,idSnap]=await Promise.all([
+-   const [memberSnap,inviteSnap,uidSnap,idSnap]=await Promise.all([
 -    tx.get(memberRef),tx.get(inviteRef),tx.get(uidAttempts),tx.get(memberAttempts)
-+    tx.get(primaryRef),tx.get(inviteRef),tx.get(uidAttempts),tx.get(memberAttempts)
++   const [rootSnap,linkedSnap,inviteSnap,uidSnap,idSnap]=await Promise.all([
++    tx.get(rootRef),tx.get(linkedRef),tx.get(inviteRef),tx.get(uidAttempts),tx.get(memberAttempts)
     ]);
 -   if(memberSnap.exists){
 -    const m=memberSnap.data();
-+   let memberRef=primaryRef;
-+   let selectedSnap=memberSnap;
-+   if(memberSnap.exists && String(memberSnap.data().memberId)!==memberId){
-+    const primary=memberSnap.data();
-+    if(primary.status!=='active'||String(primary.verifiedEmail||'').toLowerCase()!==auth.email)
-+     fail('permission-denied',generic);
-+    memberRef=db.doc(`members/${auth.uid}/additional/${memberId}`);
-+    selectedSnap=await tx.get(memberRef);
-+   }
-+   if(selectedSnap.exists){
-+    const m=selectedSnap.data();
++   const existing=rootSnap.exists&&String(rootSnap.data().memberId)===memberId
++     ? rootSnap : linkedSnap;
++   if(existing.exists){
++    const m=existing.data();
      if(String(m.memberId)===memberId&&m.status==='active'&&
-        String(m.verifiedEmail||'').toLowerCase()===auth.email&&
+-       String(m.verifiedEmail||'').toLowerCase()===auth.email&&
++       String(m.verifiedEmail||'').trim().toLowerCase()===auth.email&&
         inviteSnap.exists&&inviteSnap.data().claimedByUid===auth.uid)
+-       return {state:'linked',alreadyLinked:true};
+-    fail('already-exists','このメール認証アカウントには会員登録が存在します。事務局へお問い合わせください。');
++       return {state:'linked',alreadyLinked:true,memberId};
++    fail('already-exists','この会員番号は別の登録状態です。事務局へお問い合わせください。');
+    }
+    const uidData=uidSnap.exists?uidSnap.data():{};
+    const idData=idSnap.exists?idSnap.data():{};
+@@ -64,8 +66,8 @@
+      return {state:'limited'};
+    const invite=inviteSnap.exists?inviteSnap.data():null;
+    const secret=pepper||process.env.MEMBER_CODE_PEPPER;
+-   // Only the server possesses the key. Never send it to the browser or Firestore.
+-   const valid=invite&&invite.status==='active'&&!invite.claimedByUid&&
++   const valid=invite&&invite.status==='active'&&
++     (!invite.claimedByUid||invite.claimedByUid===auth.uid)&&
+      safeEqualHex(hash(name),invite.nameHash)&&
+      safeEqualHex(pinHash(memberId,pin,secret),invite.codeHash);
+    if(!valid){
+@@ -73,13 +75,15 @@
+     tx.set(memberAttempts,next(idData,now));
+     return {state:'invalid'};
+    }
+-   tx.create(memberRef,{memberId,displayName:name,status:'active',verifiedEmail:auth.email,
+-      enrolledAtMs:now,activeOrderId:null,activeHoldId:null,holdExpiresAtMs:null,
+-      holdSeatIds:[],updatedAtMs:now});
+-   tx.update(inviteRef,{claimedByUid:auth.uid,claimedAtMs:now});
++   const profile={memberId,uid:auth.uid,displayName:name,status:'active',verifiedEmail:auth.email,
++     enrolledAtMs:now,activeOrderId:null,activeHoldId:null,holdExpiresAtMs:null,
++     holdSeatIds:[],updatedAtMs:now};
++   if(rootSnap.exists) tx.create(linkedRef,profile);
++   else tx.create(rootRef,profile);
++   if(!invite.claimedByUid) tx.update(inviteRef,{claimedByUid:auth.uid,claimedAtMs:now});
+    tx.delete(uidAttempts);
+    tx.delete(memberAttempts);
+-   return {state:'linked',alreadyLinked:false};
++   return {state:'linked',alreadyLinked:false,memberId};
+   });
+   if(result.state==='limited')fail('resource-exhausted','認証の試行回数が上限に達しました。事務局にお問い合わせください。');
+   if(result.state!=='linked')fail('permission-denied',generic);
 --- a/functions/engine.cjs
 +++ b/functions/engine.cjs
-@@ -77,7 +77,23 @@
+@@ -1,14 +1,15 @@
+ 'use strict';
  
+ /**
+- * 第63回熊工定演・先行販売 エンジン Sprint 1
+- * Firebase Admin Firestoreを想定したトランザクション・ロジック。
+- * Firebase Authで検証済みのUIDとメール以外は本人確認に使わない。
++ * 第63回熊工定演・先行販売エンジン。
++ * 既存の members/{uid} を最初の会員として維持し、2人目以降は
++ * members/{uid}/linkedMembers/{memberId} に保存する。
+  */
+ const crypto = require('node:crypto');
+ const HOLD_MS = 60_000;
+ const SEAT_ID = /^(?:1F|2F)-\d{2}-\d{2}$|^WC-(?:1F|2F)-\d{2}$/;
+ const REQUEST_ID = /^[A-Za-z0-9_-]{12,100}$/;
++const MEMBER_ID = /^[A-Za-z0-9_-]{1,40}$/;
+ const BOOKABLE = new Set(['presale', 'accessible']);
+ 
+ class EngineError extends Error {
+@@ -30,6 +31,11 @@
+   }
+   return input;
+ }
++function normalizeMemberId(input) {
++  const id = String(input ?? '').normalize('NFKC').trim();
++  if (!MEMBER_ID.test(id)) fail('invalid-argument', '会員を選択してください。');
++  return id;
++}
+ function requireAuth(auth) {
+   if (!auth || !auth.uid || auth.emailVerified !== true || typeof auth.email !== 'string') {
+     fail('unauthenticated', 'メール認証が完了していません。');
+@@ -37,7 +43,6 @@
+   return { uid: auth.uid, email: auth.email.trim().toLowerCase() };
+ }
+ function makeDueAtJst(nowMs) {
+-  // 日本時間はUTC+9、夏時間なし。予約の4日後、23:59:59 JST。
+   const jst = new Date(nowMs + 9 * 60 * 60 * 1000);
+   jst.setUTCDate(jst.getUTCDate() + 4);
+   jst.setUTCHours(23, 59, 59, 0);
+@@ -53,15 +58,16 @@
+   }
+   const inWindow = nowMs >= config.opensAtMs && nowMs < config.closesAtMs;
+   if (inWindow) return;
+-  // 期限内に成立した仮押さえに限り、販売終了から60秒以内の最終確定を許す。
+   if (allowFinalization && nowMs < config.closesAtMs + HOLD_MS &&
+       holdCreatedAtMs >= config.opensAtMs && holdCreatedAtMs < config.closesAtMs) return;
+   fail('failed-precondition', '現在は申込受付期間外です。');
+ }
+-function requireMember(snapshot, auth) {
++function requireMember(snapshot, auth, memberId) {
+   if (!snapshot.exists) fail('permission-denied','会員登録が確認できません。');
+   const member = snapshot.data();
+-  if (member.status !== 'active' || String(member.verifiedEmail || '').toLowerCase() !== auth.email) {
++  if (member.status !== 'active' || String(member.memberId) !== memberId ||
++      String(member.verifiedEmail || '').trim().toLowerCase() !== auth.email ||
++      (member.uid && member.uid !== auth.uid)) {
+     fail('permission-denied', '登録メールアドレスを確認できません。');
+   }
+   return member;
+@@ -78,27 +84,59 @@
  function createEngine({ db, clock = () => Date.now(), makeId = () => crypto.randomUUID() }) {
    const configuration = db.doc('config/presale');
--  const memberRef = uid => db.doc(`members/${uid}`);
-+  async function selectedMember(auth,input) {
-+    const root=db.doc(`members/${auth.uid}`);
-+    if(input?.memberId===undefined) return root;
-+    const id=String(input.memberId);
-+    if(!/^[A-Za-z0-9_-]{1,40}$/.test(id)) fail('invalid-argument','会員番号を確認してください。');
-+    const primary=requireMember(await root.get(),auth);
-+    return String(primary.memberId)===id ? root : db.doc(`members/${auth.uid}/additional/${id}`);
-+  }
-+  async function members(authInput) {
-+    const auth=requireAuth(authInput);
-+    const root=await db.doc(`members/${auth.uid}`).get();
-+    if(!root.exists) return {members:[]};
-+    const primary=requireMember(root,auth);
-+    const extra=await db.collection(`members/${auth.uid}/additional`).get();
-+    return {members:[primary,...extra.docs.map(d=>d.data()).filter(m=>m.status==='active' &&
-+      String(m.verifiedEmail||'').toLowerCase()===auth.email)].map(m=>({memberId:String(m.memberId)}))};
-+  }
+   const memberRef = uid => db.doc(`members/${uid}`);
++  const linkedMemberRef = (uid, memberId) => db.doc(`members/${uid}/linkedMembers/${memberId}`);
    const seatRef = id => db.doc(`seats/${id}`);
    const orderRef = holdId => db.doc(`orders/K63-${holdId}`);
  
-@@ -87,10 +103,11 @@
++  // Existing records stay at members/{uid}; additional members use linkedMembers.
++  async function readMember(tx, uid, requestedMemberId, auth) {
++    const rootRef = memberRef(uid);
++    const rootSnap = await tx.get(rootRef);
++    const memberId = normalizeMemberId(requestedMemberId || (rootSnap.exists && rootSnap.data().memberId));
++    if (rootSnap.exists && String(rootSnap.data().memberId) === memberId) {
++      return { ref: rootRef, memberId, member: requireMember(rootSnap, auth, memberId) };
++    }
++    const ref = linkedMemberRef(uid, memberId);
++    const snap = await tx.get(ref);
++    return { ref, memberId, member: requireMember(snap, auth, memberId) };
++  }
++
++  async function listMembers(authInput) {
++    const auth=requireAuth(authInput);
++    const rootRef=memberRef(auth.uid);
++    const [rootSnap,linkedSnap]=await Promise.all([rootRef.get(),rootRef.collection('linkedMembers').get()]);
++    const members=[];
++    if (rootSnap.exists) {
++      const m=requireMember(rootSnap,auth,String(rootSnap.data().memberId));
++      members.push({memberId:m.memberId});
++    }
++    for (const snap of linkedSnap.docs) {
++      const m=requireMember(snap,auth,snap.id);
++      members.push({memberId:m.memberId});
++    }
++    return {members};
++  }
++
+   async function hold(authInput, input) {
+     const auth=requireAuth(authInput), seatIds=normalizeSeatIds(input?.seatIds);
+     const requestId=normalizeRequestId(input?.requestId);
++    const requestedMemberId=input?.memberId;
      const proposedHoldId=makeId();
      if (!/^[0-9a-f-]{20,64}$/i.test(proposedHoldId)) throw new Error('Invalid server UUID');
      const uid=auth.uid;
-+    const ref=await selectedMember(auth,input);
      return db.runTransaction(async tx => {
        const now=clock();
-       const [configSnap, memberSnap, ...seatSnaps] = await Promise.all([
+-      const [configSnap, memberSnap, ...seatSnaps] = await Promise.all([
 -        tx.get(configuration), tx.get(memberRef(uid)), ...seatIds.map(id=>tx.get(seatRef(id)))
-+        tx.get(configuration), tx.get(ref), ...seatIds.map(id=>tx.get(seatRef(id)))
++      const [configSnap,...seatSnaps]=await Promise.all([
++        tx.get(configuration), ...seatIds.map(id=>tx.get(seatRef(id)))
        ]);
++      const selected=await readMember(tx,uid,requestedMemberId,auth);
++      const {memberId,member}=selected;
        const config=configSnap.exists?configSnap.data():null;
        checkSale(config,now);
-@@ -111,7 +128,7 @@
-         state:'held',holdId:proposedHoldId,holdOwnerUid:uid,holdExpiresAtMs:expires,
-         orderId:null,updatedAtMs:now
+-      const member=requireMember(memberSnap,auth);
+-      if (member.activeOrderId) fail('already-exists','この会員は既に仮予約済みです。');
++      if (member.activeOrderId) fail('already-exists','この会員は既に予約済みです。');
+       if (member.activeHoldId && Number(member.holdExpiresAtMs) > now) {
+         if (member.lastHoldRequestId === requestId && sameSeats(member.holdSeatIds,seatIds)) {
+-          return {holdId:member.activeHoldId,seatIds,holdExpiresAtMs:member.holdExpiresAtMs,serverNowMs:now,replayed:true};
++          return {memberId,holdId:member.activeHoldId,seatIds,holdExpiresAtMs:member.holdExpiresAtMs,serverNowMs:now,replayed:true};
+         }
+         fail('failed-precondition','この会員は別の座席を確認中です。先に元の画面へ戻ってください。');
+       }
+@@ -107,15 +145,15 @@
+         fail('aborted','他の方が選択座席を確保しました。空席を更新して選び直してください。');
+       }
+       const expires=now+HOLD_MS;
+-      seatIds.forEach((id,i)=>tx.update(seatRef(id),{
+-        state:'held',holdId:proposedHoldId,holdOwnerUid:uid,holdExpiresAtMs:expires,
+-        orderId:null,updatedAtMs:now
++      seatIds.forEach(id=>tx.update(seatRef(id),{
++        state:'held',holdId:proposedHoldId,holdOwnerUid:uid,holdOwnerMemberId:memberId,
++        holdExpiresAtMs:expires,orderId:null,updatedAtMs:now
        }));
 -      tx.update(memberRef(uid),{
-+      tx.update(ref,{
++      tx.update(selected.ref,{
          activeHoldId:proposedHoldId,holdSeatIds:seatIds,lastHoldRequestId:requestId,
          holdCreatedAtMs:now,holdExpiresAtMs:expires,updatedAtMs:now
        });
-@@ -121,6 +138,7 @@
+-      return {holdId:proposedHoldId,seatIds,holdExpiresAtMs:expires,serverNowMs:now,replayed:false};
++      return {memberId,holdId:proposedHoldId,seatIds,holdExpiresAtMs:expires,serverNowMs:now,replayed:false};
+     });
+   }
  
-   async function confirm(authInput,input) {
+@@ -123,6 +161,7 @@
      const auth=requireAuth(authInput),uid=auth.uid;
-+    const ref=await selectedMember(auth,input);
      const holdId=String(input?.holdId||'');
      if (!/^[0-9a-f-]{20,64}$/i.test(holdId)) fail('invalid-argument','仮押さえ番号が正しくありません。');
++    const requestedMemberId=input?.memberId;
      const expectedSeatIds=normalizeSeatIds(input?.seatIds);
-@@ -135,7 +153,7 @@
+     const name=String(input?.bankName||'').normalize('NFKC').replace(/[\s\u3000]+/g,'');
+     const phone=String(input?.phone||'').replace(/[^\d]/g,'');
+@@ -131,19 +170,20 @@
+     }
+     if (/[=+@]/.test(name[0])) fail('invalid-argument','振込名義を確認してください。');
+     const id=`K63-${holdId}`;
+-    // ここではメールを送らない。予約本体と通知キューだけ原子的に保存する。
      return db.runTransaction(async tx=>{
        const arrived=clock();
-       const [configSnap, memberSnap, orderSnap, ...seatSnaps]=await Promise.all([
+-      const [configSnap, memberSnap, orderSnap, ...seatSnaps]=await Promise.all([
 -        tx.get(configuration),tx.get(memberRef(uid)),tx.get(orderRef(holdId)),
-+        tx.get(configuration),tx.get(ref),tx.get(orderRef(holdId)),
++      const [configSnap,orderSnap,...seatSnaps]=await Promise.all([
++        tx.get(configuration),tx.get(orderRef(holdId)),
          ...expectedSeatIds.map(x=>tx.get(seatRef(x)))
        ]);
++      const selected=await readMember(tx,uid,requestedMemberId,auth);
++      const {memberId,member}=selected;
        const config=configSnap.exists?configSnap.data():null;
-@@ -168,7 +186,7 @@
-         state:'reserved',holdId:null,holdOwnerUid:null,holdExpiresAtMs:null,
+-      const member=requireMember(memberSnap,auth);
+       if (member.activeOrderId) {
+-        if (member.activeOrderId===id && orderSnap.exists && orderSnap.data().uid===uid) {
++        if (member.activeOrderId===id && orderSnap.exists && orderSnap.data().uid===uid &&
++            (!orderSnap.data().memberId || orderSnap.data().memberId===memberId)) {
+           const old=orderSnap.data();
+-          return {orderId:id,seatIds:old.seatIds,amountYen:old.amountYen,dueAtMs:old.dueAtMs,replayed:true};
++          return {memberId,orderId:id,seatIds:old.seatIds,amountYen:old.amountYen,dueAtMs:old.dueAtMs,replayed:true};
+         }
+         fail('already-exists','この会員は既に予約を確定しています。');
+       }
+@@ -156,25 +196,24 @@
+       const seats=seatSnaps.map(x=>x.exists?x.data():null);
+       if (seats.some((s,i)=>!s || s.id!==expectedSeatIds[i] || !BOOKABLE.has(s.category) ||
+           s.state!=='held' || s.holdId!==holdId || s.holdOwnerUid!==uid ||
++          (s.holdOwnerMemberId && s.holdOwnerMemberId!==memberId) ||
+           Number(s.holdExpiresAtMs)<=arrived)) {
+         fail('aborted','座席の仮押さえ情報が一致しません。最新状況をご確認ください。');
+       }
+       const dueAt=makeDueAtJst(arrived),amountYen=expectedSeatIds.length*config.priceYen;
+-      const order={uid,email:auth.email,seatIds:expectedSeatIds,holdId,phone,bankName:name,
++      const order={uid,email:auth.email,memberId,seatIds:expectedSeatIds,holdId,phone,bankName:name,
+         amountYen,createdAtMs:arrived,dueAtMs:dueAt,status:'awaiting_payment',
+         mailStatus:'pending',mode:config.mode};
+       tx.create(orderRef(holdId),order);
+       expectedSeatIds.forEach(x=>tx.update(seatRef(x),{
+-        state:'reserved',holdId:null,holdOwnerUid:null,holdExpiresAtMs:null,
++        state:'reserved',holdId:null,holdOwnerUid:null,holdOwnerMemberId:null,holdExpiresAtMs:null,
          orderId:id,updatedAtMs:arrived
        }));
 -      tx.update(memberRef(uid),{
-+      tx.update(ref,{
++      tx.update(selected.ref,{
          activeOrderId:id,activeHoldId:null,holdSeatIds:[],lastHoldRequestId:null,
          holdExpiresAtMs:null,holdCreatedAtMs:null,updatedAtMs:arrived
        });
-@@ -180,10 +198,11 @@
+-      // 通知はトランザクションの外で送信し、重複メールと予約失敗の混同を避ける。
+-      // 実際の送信ワーカーはSprint 2で実装する。
+-      return {orderId:id,seatIds:expectedSeatIds,amountYen,dueAtMs:dueAt,replayed:false};
++      return {memberId,orderId:id,seatIds:expectedSeatIds,amountYen,dueAtMs:dueAt,replayed:false};
+     });
+   }
  
-   async function release(authInput,input) {
-     const auth=requireAuth(authInput),uid=auth.uid;
-+    const ref=await selectedMember(auth,input);
+@@ -183,49 +222,58 @@
      const holdId=String(input?.holdId||'');
      if (!/^[0-9a-f-]{20,64}$/i.test(holdId)) fail('invalid-argument','仮押さえ番号が正しくありません。');
      return db.runTransaction(async tx=>{
 -      const now=clock(),snap=await tx.get(memberRef(uid));
-+      const now=clock(),snap=await tx.get(ref);
-       const member=requireMember(snap,auth);
-       if (member.activeOrderId || member.activeHoldId!==holdId) return {released:false};
+-      const member=requireMember(snap,auth);
+-      if (member.activeOrderId || member.activeHoldId!==holdId) return {released:false};
++      const now=clock();
++      const selected=await readMember(tx,uid,input?.memberId,auth);
++      const {memberId,member}=selected;
++      if (member.activeOrderId || member.activeHoldId!==holdId) return {memberId,released:false};
        const ids=Array.isArray(member.holdSeatIds)?member.holdSeatIds:[];
-@@ -195,15 +214,16 @@
-             holdExpiresAtMs:null,orderId:null,updatedAtMs:now});
+       const seatSnaps=await Promise.all(ids.map(id=>tx.get(seatRef(id))));
+       ids.forEach((id,i)=>{
+         const s=seatSnaps[i].exists?seatSnaps[i].data():null;
+-        if (s&&s.state==='held'&&s.holdId===holdId&&s.holdOwnerUid===uid) {
++        if (s&&s.state==='held'&&s.holdId===holdId&&s.holdOwnerUid===uid&&
++            (!s.holdOwnerMemberId||s.holdOwnerMemberId===memberId)) {
+           tx.update(seatRef(id),{state:'available',holdId:null,holdOwnerUid:null,
+-            holdExpiresAtMs:null,orderId:null,updatedAtMs:now});
++            holdOwnerMemberId:null,holdExpiresAtMs:null,orderId:null,updatedAtMs:now});
          }
        });
 -      tx.update(memberRef(uid),{activeHoldId:null,holdSeatIds:[],lastHoldRequestId:null,
-+      tx.update(ref,{activeHoldId:null,holdSeatIds:[],lastHoldRequestId:null,
++      tx.update(selected.ref,{activeHoldId:null,holdSeatIds:[],lastHoldRequestId:null,
          holdExpiresAtMs:null,holdCreatedAtMs:null,updatedAtMs:now});
-       return {released:true};
+-      return {released:true};
++      return {memberId,released:true};
      });
    }
  
 -  async function status(authInput) {
-+  async function status(authInput,input) {
++  async function status(authInput,input={}) {
      const auth=requireAuth(authInput),uid=auth.uid;
 -    const memberSnap=await memberRef(uid).get();
-+    const ref=await selectedMember(auth,input);
-+    const memberSnap=await ref.get();
-     const member=requireMember(memberSnap,auth);
+-    const member=requireMember(memberSnap,auth);
++    const ref=memberRef(uid);
++    const rootSnap=await ref.get();
++    const memberId=normalizeMemberId(input?.memberId || (rootSnap.exists&&rootSnap.data().memberId));
++    let snap=rootSnap,selectedRef=ref;
++    if (!rootSnap.exists || String(rootSnap.data().memberId)!==memberId) {
++      selectedRef=linkedMemberRef(uid,memberId);
++      snap=await selectedRef.get();
++    }
++    const member=requireMember(snap,auth,memberId);
      if (member.activeOrderId) {
        const orderSnap=await db.doc(`orders/${member.activeOrderId}`).get();
-@@ -222,9 +242,10 @@
-     return {state:'none'};
+-      if (!orderSnap.exists || orderSnap.data().uid!==uid) {
++      if (!orderSnap.exists || orderSnap.data().uid!==uid ||
++          (orderSnap.data().memberId && orderSnap.data().memberId!==memberId)) {
+         fail('internal','注文データの整合性を確認できません。管理者へお問い合わせください。');
+       }
+       const o=orderSnap.data();
+-      return {state:'reserved',orderId:member.activeOrderId,seatIds:o.seatIds,amountYen:o.amountYen,
++      return {memberId,state:'reserved',orderId:member.activeOrderId,seatIds:o.seatIds,amountYen:o.amountYen,
+         dueAtMs:o.dueAtMs,orderStatus:o.status};
+     }
+     const now=clock();
+     if (member.activeHoldId && Number(member.holdExpiresAtMs)>now) {
+-      return {state:'held',holdId:member.activeHoldId,seatIds:member.holdSeatIds,
++      return {memberId,state:'held',holdId:member.activeHoldId,seatIds:member.holdSeatIds,
+         holdExpiresAtMs:member.holdExpiresAtMs,serverNowMs:now};
+     }
+-    return {state:'none'};
++    return {memberId,state:'none'};
    }
  
 -  async function availability(authInput) {
-+  async function availability(authInput,input) {
++  async function availability(authInput,input={}) {
      const auth=requireAuth(authInput);
 -    const memberSnap=await memberRef(auth.uid).get();
-+    const ref=await selectedMember(auth,input);
-+    const memberSnap=await ref.get();
-     requireMember(memberSnap,auth);
+-    requireMember(memberSnap,auth);
++    await status(authInput,input); // verifies that this UID owns the requested member
      const snap=await db.collection('seats').where('category','in',['presale','accessible']).get();
      const now=clock();
-@@ -234,6 +255,6 @@
+     return {serverNowMs:now,seats:snap.docs.map(d=>{
+@@ -234,6 +282,6 @@
      })};
    }
  
 -  return {hold,confirm,release,status,availability};
-+  return {members,hold,confirm,release,status,availability};
++  return {hold,confirm,release,status,availability,listMembers};
  }
  module.exports = {createEngine,EngineError,HOLD_MS,makeDueAtJst};
