@@ -2,7 +2,7 @@
 
 Firebase プロジェクトは kumako-63rd、作業ディレクトリは Cloud Shell の ~/kumako-firebase-test です。
 
-1. Firebase Extensions の「Trigger Email from Firestore」を設定します。既存インスタンスがある場合は再利用し、監視先が既定データベースの mail であること、送信用SMTPと差出人を確認します。mail はクライアントから読み書きできない設定が必要です。
+1. 学校アカウントの Apps Script に receipt-gas/Receipt.gs と receipt-gas/appsscript.json を設定し、checkReceiptConnection で Firestore の読取を確認します。startTestReceipts を一度実行すると、開始後の新規テスト予約を毎分確認して送信します。mail のクライアント読み書きは許可しません。PROCESSING や NEEDS_REVIEW のままの記録は、再送前に個別に確認してください。
 2. 2026年12月4日に確認した Cloud Shell のコードには linkedMembers による複数会員対応があるため、presale.patch のみ適用します。既存の会員登録や予約処理はファイル単位で上書きしません。
 
 ~~~sh
