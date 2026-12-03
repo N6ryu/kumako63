@@ -7,8 +7,9 @@ Firebase プロジェクトは kumako-63rd、作業ディレクトリは Cloud S
 
 ~~~sh
 cd ~/kumako-firebase-test
+curl -fsSL https://raw.githubusercontent.com/N6ryu/kumako63/presale-test-dec10/firebase/multi-member.patch -o /tmp/multi-member.patch
 curl -fsSL https://raw.githubusercontent.com/N6ryu/kumako63/presale-test-dec10/firebase/presale.patch -o /tmp/presale.patch
-git apply --check /tmp/presale.patch && git apply /tmp/presale.patch
+git apply --check /tmp/multi-member.patch /tmp/presale.patch && git apply /tmp/multi-member.patch /tmp/presale.patch
 node --check functions/engine.cjs
 ~~~
 
@@ -16,7 +17,7 @@ node --check functions/engine.cjs
 4. 予約関数を反映します。
 
 ~~~sh
-firebase deploy --only functions:presale:holdSeatsV1,functions:presale:confirmReservationV1 --project kumako-63rd
+firebase deploy --only functions:presale:claimMemberV1,functions:presale:myMembersV1,functions:presale:myReservationV1,functions:presale:seatAvailabilityV1,functions:presale:holdSeatsV1,functions:presale:confirmReservationV1,functions:presale:releaseHoldV1 --project kumako-63rd
 ~~~
 
 5. 新規テスト予約で残り時間、控えの受信、mail/{受付番号} の delivery.state が SUCCESS になることを確認してから、GitHub の案内画面を公開してください。締切直前は残り受付時間が仮押さえ時間の上限です。
