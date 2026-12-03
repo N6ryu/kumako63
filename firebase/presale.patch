@@ -1,26 +1,24 @@
 --- a/functions/engine.cjs
 +++ b/functions/engine.cjs
 @@ -6,7 +6,7 @@
-  * Firebase Authで検証済みのUIDとメール以外は本人確認に使わない。
+  * members/{uid}/linkedMembers/{memberId} に保存する。
   */
  const crypto = require('node:crypto');
 -const HOLD_MS = 60_000;
 +const HOLD_MS = 120_000;
  const SEAT_ID = /^(?:1F|2F)-\d{2}-\d{2}$|^WC-(?:1F|2F)-\d{2}$/;
  const REQUEST_ID = /^[A-Za-z0-9_-]{12,100}$/;
- const BOOKABLE = new Set(['presale', 'accessible']);
-@@ -53,8 +53,8 @@
+ const MEMBER_ID = /^[A-Za-z0-9_-]{1,40}$/;
+@@ -58,7 +58,7 @@
    }
    const inWindow = nowMs >= config.opensAtMs && nowMs < config.closesAtMs;
    if (inWindow) return;
--  // 期限内に成立した仮押さえに限り、販売終了から60秒以内の最終確定を許す。
 -  if (allowFinalization && nowMs < config.closesAtMs + HOLD_MS &&
-+  // 期限内に成立した仮押さえに限り、本販売終了から仮押さえ期限までの最終確定を許す。
 +  if (config.mode === 'live' && allowFinalization && nowMs < config.closesAtMs + HOLD_MS &&
        holdCreatedAtMs >= config.opensAtMs && holdCreatedAtMs < config.closesAtMs) return;
    fail('failed-precondition', '現在は申込受付期間外です。');
  }
-@@ -106,7 +106,9 @@
+@@ -144,7 +144,9 @@
        if (seats.some((s,i)=>!bookable(s,now) || s.id !== seatIds[i])) {
          fail('aborted','他の方が選択座席を確保しました。空席を更新して選び直してください。');
        }
@@ -28,10 +26,10 @@
 +      const expires=config.mode === 'test'
 +        ? Math.min(now + HOLD_MS, config.closesAtMs)
 +        : now + HOLD_MS;
-       seatIds.forEach((id,i)=>tx.update(seatRef(id),{
-         state:'held',holdId:proposedHoldId,holdOwnerUid:uid,holdExpiresAtMs:expires,
-         orderId:null,updatedAtMs:now
-@@ -164,6 +166,22 @@
+       seatIds.forEach(id=>tx.update(seatRef(id),{
+         state:'held',holdId:proposedHoldId,holdOwnerUid:uid,holdOwnerMemberId:memberId,
+         holdExpiresAtMs:expires,orderId:null,updatedAtMs:now
+@@ -205,6 +207,22 @@
          amountYen,createdAtMs:arrived,dueAtMs:dueAt,status:'awaiting_payment',
          mailStatus:'pending',mode:config.mode};
        tx.create(orderRef(holdId),order);
@@ -52,5 +50,5 @@
 +        });
 +      }
        expectedSeatIds.forEach(x=>tx.update(seatRef(x),{
-         state:'reserved',holdId:null,holdOwnerUid:null,holdExpiresAtMs:null,
+         state:'reserved',holdId:null,holdOwnerUid:null,holdOwnerMemberId:null,holdExpiresAtMs:null,
          orderId:id,updatedAtMs:arrived
