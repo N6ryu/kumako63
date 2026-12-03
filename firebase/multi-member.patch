@@ -1,0 +1,176 @@
+--- a/functions/index.js
++++ b/functions/index.js
+@@ -26,8 +26,9 @@
+ exports.holdSeatsV1=endpoint((ctx,data)=>engine.hold(ctx,data));
+ exports.confirmReservationV1=endpoint((ctx,data)=>engine.confirm(ctx,data));
+ exports.releaseHoldV1=endpoint((ctx,data)=>engine.release(ctx,data));
+-exports.myReservationV1=endpoint(ctx=>engine.status(ctx));
+-exports.seatAvailabilityV1=endpoint(ctx=>engine.availability(ctx));
++exports.myReservationV1=endpoint((ctx,data)=>engine.status(ctx,data));
++exports.seatAvailabilityV1=endpoint((ctx,data)=>engine.availability(ctx,data));
+ 
+ // Initial one-time binding: verified email + private member number/name/code.
++exports.myMembersV1=endpoint(ctx=>engine.members(ctx));
+ exports.claimMemberV1=endpoint((ctx,data)=>claimMember(ctx,data),{...options,secrets:['MEMBER_CODE_PEPPER']});
+--- a/functions/enrollment.cjs
++++ b/functions/enrollment.cjs
+@@ -41,17 +41,26 @@
+   const generic='会員情報または認証番号を確認できません。事務局へお問い合わせください。';
+   if(!/^[A-Za-z0-9_-]{1,40}$/.test(memberId)||!name||name.length>100||!/^\d{4}$/.test(pin))
+     fail('invalid-argument',generic);
+-  const memberRef=db.doc(`members/${auth.uid}`);
++  const primaryRef=db.doc(`members/${auth.uid}`);
+   const inviteRef=db.doc(`memberInvites/${memberId}`);
+   const uidAttempts=db.doc(`memberClaimAttempts/${auth.uid}`);
+   const memberAttempts=db.doc(`memberClaimAttemptsById/${memberId}`);
+   const result=await db.runTransaction(async tx=>{
+    const now=clock();
+    const [memberSnap,inviteSnap,uidSnap,idSnap]=await Promise.all([
+-    tx.get(memberRef),tx.get(inviteRef),tx.get(uidAttempts),tx.get(memberAttempts)
++    tx.get(primaryRef),tx.get(inviteRef),tx.get(uidAttempts),tx.get(memberAttempts)
+    ]);
+-   if(memberSnap.exists){
+-    const m=memberSnap.data();
++   let memberRef=primaryRef;
++   let selectedSnap=memberSnap;
++   if(memberSnap.exists && String(memberSnap.data().memberId)!==memberId){
++    const primary=memberSnap.data();
++    if(primary.status!=='active'||String(primary.verifiedEmail||'').toLowerCase()!==auth.email)
++     fail('permission-denied',generic);
++    memberRef=db.doc(`members/${auth.uid}/additional/${memberId}`);
++    selectedSnap=await tx.get(memberRef);
++   }
++   if(selectedSnap.exists){
++    const m=selectedSnap.data();
+     if(String(m.memberId)===memberId&&m.status==='active'&&
+        String(m.verifiedEmail||'').toLowerCase()===auth.email&&
+        inviteSnap.exists&&inviteSnap.data().claimedByUid===auth.uid)
+--- a/functions/engine.cjs
++++ b/functions/engine.cjs
+@@ -77,7 +77,23 @@
+ 
+ function createEngine({ db, clock = () => Date.now(), makeId = () => crypto.randomUUID() }) {
+   const configuration = db.doc('config/presale');
+-  const memberRef = uid => db.doc(`members/${uid}`);
++  async function selectedMember(auth,input) {
++    const root=db.doc(`members/${auth.uid}`);
++    if(input?.memberId===undefined) return root;
++    const id=String(input.memberId);
++    if(!/^[A-Za-z0-9_-]{1,40}$/.test(id)) fail('invalid-argument','会員番号を確認してください。');
++    const primary=requireMember(await root.get(),auth);
++    return String(primary.memberId)===id ? root : db.doc(`members/${auth.uid}/additional/${id}`);
++  }
++  async function members(authInput) {
++    const auth=requireAuth(authInput);
++    const root=await db.doc(`members/${auth.uid}`).get();
++    if(!root.exists) return {members:[]};
++    const primary=requireMember(root,auth);
++    const extra=await db.collection(`members/${auth.uid}/additional`).get();
++    return {members:[primary,...extra.docs.map(d=>d.data()).filter(m=>m.status==='active' &&
++      String(m.verifiedEmail||'').toLowerCase()===auth.email)].map(m=>({memberId:String(m.memberId)}))};
++  }
+   const seatRef = id => db.doc(`seats/${id}`);
+   const orderRef = holdId => db.doc(`orders/K63-${holdId}`);
+ 
+@@ -87,10 +103,11 @@
+     const proposedHoldId=makeId();
+     if (!/^[0-9a-f-]{20,64}$/i.test(proposedHoldId)) throw new Error('Invalid server UUID');
+     const uid=auth.uid;
++    const ref=await selectedMember(auth,input);
+     return db.runTransaction(async tx => {
+       const now=clock();
+       const [configSnap, memberSnap, ...seatSnaps] = await Promise.all([
+-        tx.get(configuration), tx.get(memberRef(uid)), ...seatIds.map(id=>tx.get(seatRef(id)))
++        tx.get(configuration), tx.get(ref), ...seatIds.map(id=>tx.get(seatRef(id)))
+       ]);
+       const config=configSnap.exists?configSnap.data():null;
+       checkSale(config,now);
+@@ -111,7 +128,7 @@
+         state:'held',holdId:proposedHoldId,holdOwnerUid:uid,holdExpiresAtMs:expires,
+         orderId:null,updatedAtMs:now
+       }));
+-      tx.update(memberRef(uid),{
++      tx.update(ref,{
+         activeHoldId:proposedHoldId,holdSeatIds:seatIds,lastHoldRequestId:requestId,
+         holdCreatedAtMs:now,holdExpiresAtMs:expires,updatedAtMs:now
+       });
+@@ -121,6 +138,7 @@
+ 
+   async function confirm(authInput,input) {
+     const auth=requireAuth(authInput),uid=auth.uid;
++    const ref=await selectedMember(auth,input);
+     const holdId=String(input?.holdId||'');
+     if (!/^[0-9a-f-]{20,64}$/i.test(holdId)) fail('invalid-argument','仮押さえ番号が正しくありません。');
+     const expectedSeatIds=normalizeSeatIds(input?.seatIds);
+@@ -135,7 +153,7 @@
+     return db.runTransaction(async tx=>{
+       const arrived=clock();
+       const [configSnap, memberSnap, orderSnap, ...seatSnaps]=await Promise.all([
+-        tx.get(configuration),tx.get(memberRef(uid)),tx.get(orderRef(holdId)),
++        tx.get(configuration),tx.get(ref),tx.get(orderRef(holdId)),
+         ...expectedSeatIds.map(x=>tx.get(seatRef(x)))
+       ]);
+       const config=configSnap.exists?configSnap.data():null;
+@@ -168,7 +186,7 @@
+         state:'reserved',holdId:null,holdOwnerUid:null,holdExpiresAtMs:null,
+         orderId:id,updatedAtMs:arrived
+       }));
+-      tx.update(memberRef(uid),{
++      tx.update(ref,{
+         activeOrderId:id,activeHoldId:null,holdSeatIds:[],lastHoldRequestId:null,
+         holdExpiresAtMs:null,holdCreatedAtMs:null,updatedAtMs:arrived
+       });
+@@ -180,10 +198,11 @@
+ 
+   async function release(authInput,input) {
+     const auth=requireAuth(authInput),uid=auth.uid;
++    const ref=await selectedMember(auth,input);
+     const holdId=String(input?.holdId||'');
+     if (!/^[0-9a-f-]{20,64}$/i.test(holdId)) fail('invalid-argument','仮押さえ番号が正しくありません。');
+     return db.runTransaction(async tx=>{
+-      const now=clock(),snap=await tx.get(memberRef(uid));
++      const now=clock(),snap=await tx.get(ref);
+       const member=requireMember(snap,auth);
+       if (member.activeOrderId || member.activeHoldId!==holdId) return {released:false};
+       const ids=Array.isArray(member.holdSeatIds)?member.holdSeatIds:[];
+@@ -195,15 +214,16 @@
+             holdExpiresAtMs:null,orderId:null,updatedAtMs:now});
+         }
+       });
+-      tx.update(memberRef(uid),{activeHoldId:null,holdSeatIds:[],lastHoldRequestId:null,
++      tx.update(ref,{activeHoldId:null,holdSeatIds:[],lastHoldRequestId:null,
+         holdExpiresAtMs:null,holdCreatedAtMs:null,updatedAtMs:now});
+       return {released:true};
+     });
+   }
+ 
+-  async function status(authInput) {
++  async function status(authInput,input) {
+     const auth=requireAuth(authInput),uid=auth.uid;
+-    const memberSnap=await memberRef(uid).get();
++    const ref=await selectedMember(auth,input);
++    const memberSnap=await ref.get();
+     const member=requireMember(memberSnap,auth);
+     if (member.activeOrderId) {
+       const orderSnap=await db.doc(`orders/${member.activeOrderId}`).get();
+@@ -222,9 +242,10 @@
+     return {state:'none'};
+   }
+ 
+-  async function availability(authInput) {
++  async function availability(authInput,input) {
+     const auth=requireAuth(authInput);
+-    const memberSnap=await memberRef(auth.uid).get();
++    const ref=await selectedMember(auth,input);
++    const memberSnap=await ref.get();
+     requireMember(memberSnap,auth);
+     const snap=await db.collection('seats').where('category','in',['presale','accessible']).get();
+     const now=clock();
+@@ -234,6 +255,6 @@
+     })};
+   }
+ 
+-  return {hold,confirm,release,status,availability};
++  return {members,hold,confirm,release,status,availability};
+ }
+ module.exports = {createEngine,EngineError,HOLD_MS,makeDueAtJst};
