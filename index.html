@@ -181,7 +181,7 @@
       <div class="test-period"><strong>12月10日（木）18:00まで</strong></div>
       <p>座席選びから予約確定までお試しいただけます。テスト予約は当日のチケットにはなりません。<strong>お振込みは不要です。</strong></p>
       <p>ご案内ハガキ（会員番号・氏名・4桁コード）、メールアドレス、電話番号、振込名義（カナ）をご用意ください。</p>
-      <a class="cta" href="./reservation.html">テスト申込みへ進む</a>
+      <a class="cta" id="apply" href="./reservation.html">テスト申込みへ進む</a>
     </section>
     <section class="panel" aria-labelledby="steps-title">
       <h2 id="steps-title">お申込みの流れ</h2>
@@ -195,5 +195,13 @@
     <p>熊本県立熊本工業高等学校 吹奏楽部</p>
     <p>お問い合わせ：<a href="tel:0963832105">096-383-2105</a></p>
   </footer>
+  <script type="module">
+    import { watchTestDeadline } from './test-deadline.mjs';
+    watchTestDeadline(() => {
+      const link = document.getElementById('apply');
+      link.removeAttribute('href');
+      link.textContent = 'テスト申込みの受付は終了しました';
+    });
+  </script>
 </body>
 </html>
