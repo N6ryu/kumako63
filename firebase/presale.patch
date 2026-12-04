@@ -1,0 +1,54 @@
+--- a/functions/engine.cjs
++++ b/functions/engine.cjs
+@@ -6,7 +6,7 @@
+  * members/{uid}/linkedMembers/{memberId} に保存する。
+  */
+ const crypto = require('node:crypto');
+-const HOLD_MS = 60_000;
++const HOLD_MS = 120_000;
+ const SEAT_ID = /^(?:1F|2F)-\d{2}-\d{2}$|^WC-(?:1F|2F)-\d{2}$/;
+ const REQUEST_ID = /^[A-Za-z0-9_-]{12,100}$/;
+ const MEMBER_ID = /^[A-Za-z0-9_-]{1,40}$/;
+@@ -58,7 +58,7 @@
+   }
+   const inWindow = nowMs >= config.opensAtMs && nowMs < config.closesAtMs;
+   if (inWindow) return;
+-  if (allowFinalization && nowMs < config.closesAtMs + HOLD_MS &&
++  if (config.mode === 'live' && allowFinalization && nowMs < config.closesAtMs + HOLD_MS &&
+       holdCreatedAtMs >= config.opensAtMs && holdCreatedAtMs < config.closesAtMs) return;
+   fail('failed-precondition', '現在は申込受付期間外です。');
+ }
+@@ -144,7 +144,9 @@
+       if (seats.some((s,i)=>!bookable(s,now) || s.id !== seatIds[i])) {
+         fail('aborted','他の方が選択座席を確保しました。空席を更新して選び直してください。');
+       }
+-      const expires=now+HOLD_MS;
++      const expires=config.mode === 'test'
++        ? Math.min(now + HOLD_MS, config.closesAtMs)
++        : now + HOLD_MS;
+       seatIds.forEach(id=>tx.update(seatRef(id),{
+         state:'held',holdId:proposedHoldId,holdOwnerUid:uid,holdOwnerMemberId:memberId,
+         holdExpiresAtMs:expires,orderId:null,updatedAtMs:now
+@@ -205,6 +207,22 @@
+         amountYen,createdAtMs:arrived,dueAtMs:dueAt,status:'awaiting_payment',
+         mailStatus:'pending',mode:config.mode};
+       tx.create(orderRef(holdId),order);
++      if (config.mode === 'test') {
++        // Trigger Email from Firestore consumes one document per reservation.
++        tx.create(db.doc(`mail/${id}`), {
++          to: auth.email,
++          message: {
++            subject: '【テスト申込み受付】第63回 熊工定期演奏会',
++            text: [
++              '後援会先行販売のテスト申込みを受け付けました。',
++              '受付番号：' + id,
++              '座席：' + expectedSeatIds.join('、'),
++              'このメールは操作テストの控えです。正式な座席予約ではありません。',
++              '銀行振込は行わないでください。'
++            ].join('\n')
++          }
++        });
++      }
+       expectedSeatIds.forEach(x=>tx.update(seatRef(x),{
+         state:'reserved',holdId:null,holdOwnerUid:null,holdOwnerMemberId:null,holdExpiresAtMs:null,
+         orderId:id,updatedAtMs:arrived

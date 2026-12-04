@@ -33,7 +33,7 @@
       -webkit-text-size-adjust: 100%;
     }
     a { color: var(--navy); }
-    a:focus-visible { outline: 4px solid var(--focus); outline-offset: 4px; }
+    a:focus-visible, input:focus-visible { outline: 4px solid var(--focus); outline-offset: 4px; }
     .skip {
       position: absolute; top: -100px; left: 12px; z-index: 10;
       background: white; color: var(--navy); padding: 10px 18px;
@@ -87,36 +87,46 @@
     .fact + .fact { border-left: 1px solid var(--line); }
     .fact small { display: block; color: var(--muted); font-size: .8rem; line-height: 1.5; }
     .fact strong { display: block; font-size: 1.18rem; line-height: 1.5; color: var(--navy); }
-    .cta {
-      display: flex; align-items: center; justify-content: center; gap: .65em;
-      min-height: 64px; width: 100%;
-      color: #fff; background: #174f7b; border-radius: 11px;
-      padding: 14px 18px; text-align: center;
-      text-decoration: none; font-size: 1.22rem; font-weight: 800;
-      line-height: 1.45;
-      box-shadow: 0 4px 0 #0d3151;
-      transition: background .15s, transform .15s;
+
+    .section-note {
+      margin: -6px 0 14px;
+      font-size: .92rem;
+      color: var(--navy);
+      font-weight: 700;
     }
-    .cta:hover { background: #0d3d66; }
-    .cta:active { transform: translateY(2px); box-shadow: 0 2px 0 #0d3151; }
-    .cta svg { flex: none; }
-    .under-cta { color: var(--muted); font-size: .82rem; text-align: center; margin: 12px 0 0 !important; }
-    h2.section-title {
-      margin: 0 0 17px; color: var(--navy);
-      font-size: clamp(1.24rem, 4vw, 1.5rem); line-height: 1.5;
-      padding-bottom: 10px; border-bottom: 2px solid var(--line);
-    }
+
     .check-list, .step-list { list-style: none; margin: 0; padding: 0; }
-    .check-list li { display: flex; gap: 12px; padding: 12px 0; }
-    .check-list li + li { border-top: 1px solid #edf1f4; }
-    .check {
-      flex: none; display: grid; place-items: center; width: 27px; height: 27px;
-      background: var(--navy-soft); border: 1px solid #b4cfdf;
-      color: var(--navy); border-radius: 50%; font-size: .85rem;
+    .check-list li + li { margin-top: 10px; }
+    .check-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 13px;
+      padding: 13px 15px;
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      background: #fbfcfd;
+      cursor: pointer;
+      transition: background .15s, border-color .15s;
+    }
+    .check-label:hover {
+      border-color: #9cb8cc;
+      background: #f4f9fc;
+    }
+    .check-label:has(input:checked) {
+      background: var(--navy-soft);
+      border-color: var(--navy);
+    }
+    .req-check {
+      flex: none;
+      width: 24px;
+      height: 24px;
       margin-top: 3px;
+      accent-color: var(--navy);
+      cursor: pointer;
     }
     .check-list strong, .step-list strong { display: block; color: var(--ink); }
     .sub { display: block; color: var(--muted); font-size: .92rem; }
+
     .step-list { counter-reset: procedure; }
     .step-list li { display: flex; gap: 14px; padding: 13px 0; }
     .step-list li + li { border-top: 1px solid #edf1f4; }
@@ -130,11 +140,51 @@
     .note { padding: 14px 17px; background: #fff9e9; border-left: 4px solid var(--gold); border-radius: 7px; font-size: .94rem; }
     .note strong { color: #684715; }
     .note p { margin: 4px 0 0; }
-    .rules { padding-left: 1.15em; margin: 0; }
-    .rules li { padding: 4px 0; }
-    .rules li::marker { color: var(--navy); }
+
     .end { text-align: center; }
-    .end p { margin: 0 0 19px; }
+    .end p { margin: 0 0 16px; }
+    .check-status {
+      display: inline-block;
+      margin: 0 0 16px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: .92rem;
+      font-weight: 700;
+      background: #fff3cd;
+      color: #674511;
+      border: 1px solid #e9d4a6;
+    }
+    .check-status.is-ready {
+      background: #e6f4ea;
+      color: #135e29;
+      border-color: #b7dfc2;
+    }
+    .cta {
+      display: flex; align-items: center; justify-content: center; gap: .65em;
+      min-height: 64px; width: 100%;
+      color: #fff; background: #174f7b; border-radius: 11px;
+      padding: 14px 18px; text-align: center;
+      text-decoration: none; font-size: 1.22rem; font-weight: 800;
+      line-height: 1.45;
+      box-shadow: 0 4px 0 #0d3151;
+      transition: background .15s, transform .15s, opacity .15s;
+    }
+    .cta:hover { background: #0d3d66; }
+    .cta:active { transform: translateY(2px); box-shadow: 0 2px 0 #0d3151; }
+    .cta.is-disabled {
+      background: #9aa8b4;
+      box-shadow: 0 4px 0 #768490;
+      cursor: not-allowed;
+    }
+    .cta.is-disabled:hover { background: #9aa8b4; }
+    .cta.is-disabled:active { transform: none; box-shadow: 0 4px 0 #768490; }
+    .cta svg { flex: none; }
+
+    h2.section-title {
+      margin: 0 0 17px; color: var(--navy);
+      font-size: clamp(1.24rem, 4vw, 1.5rem); line-height: 1.5;
+      padding-bottom: 10px; border-bottom: 2px solid var(--line);
+    }
     footer { text-align: center; color: #566e7e; font-size: .81rem; padding: 6px 22px 28px; }
     footer p { margin: 5px 0; }
     @media (max-width: 600px) {
@@ -148,6 +198,7 @@
       .fact small { font-size: .72rem; }
       .cta { font-size: 1.12rem; min-height: 68px; }
       .school { font-size: .76rem; }
+      .check-label { padding: 12px; gap: 11px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
@@ -160,6 +211,7 @@
       .container { margin: 0 auto; }
       .panel { box-shadow: none; break-inside: avoid; }
       .cta { background: white; color: #000; box-shadow: none; border: 2px solid #000; }
+      .check-status { display: none; }
     }
   </style>
 </head>
@@ -181,11 +233,10 @@
       <p>電子チケットサービス「teket」のサービス停止が長期化していることに伴い、第63回熊工定期演奏会のチケット販売方法を変更することになりました。</p>
       <p>後援会員の皆さまには、販売方法の変更によりご不便とご心配をおかけしておりますことを、心よりお詫び申し上げます。</p>
       <div class="test-period" aria-label="テスト申込み期間">
-        <strong>テスト申込みは 12月9日（水）まで</strong>
-        <span>現在、新しい予約システムの動作確認を行っています。</span>
+        <strong>テスト申込みは 12月10日（木）18:00まで</strong>
+        <span>先行販売は12月12日（土）10:00～18:00となります。</span>
       </div>
       <p class="test-warning">現在の申込みはテストです。正式なチケット予約にはならず、座席の確保も保証されません。銀行振込は絶対に行わないでください。</p>
-      <p>正式な後援会先行販売の日時・方法については、改めてご案内いたします。ご理解とご協力のほど、よろしくお願い申し上げます。</p>
     </section>
 
     <section class="panel intro" aria-labelledby="intro-title">
@@ -196,15 +247,40 @@
         <div class="fact"><small>お申込み上限</small><strong>１会員２枚</strong></div>
         <div class="fact"><small>座席</small><strong>全席指定</strong></div>
       </div>
-      <p class="guidance">申込み画面へのリンクは、このページの<strong>一番下</strong>にあります。ご準備とご注意をお読みになってからお進みください。</p>
+      <p class="guidance">申込み画面へのリンクは、このページの<strong>一番下</strong>にあります。ご準備とご注意の<strong>すべての項目にチェック</strong>を入れてからお進みください。</p>
     </section>
 
     <section class="panel" aria-labelledby="prepare-title">
       <h2 id="prepare-title" class="section-title">お申込み前にご準備ください</h2>
+      <p class="section-note">※すべての項目にチェックを入れてください</p>
       <ul class="check-list">
-        <li><span class="check" aria-hidden="true">✓</span><div><strong>後援会から届いたご案内ハガキ</strong><span class="sub">初回登録に、会員番号・名簿上の氏名・ハガキ記載の4桁コードを使用します。</span></div></li>
-        <li><span class="check" aria-hidden="true">✓</span><div><strong>メールを受信できる端末</strong><span class="sub">メールアドレスに届くログインリンクを開いて本人確認します。迷惑メールフォルダもご確認ください。</span></div></li>
-        <li><span class="check" aria-hidden="true">✓</span><div><strong>連絡先とお振込み名義</strong><span class="sub">携帯電話番号と、銀行振込時に使用する名義をご入力いただきます。</span></div></li>
+        <li>
+          <label class="check-label">
+            <input type="checkbox" class="req-check">
+            <div>
+              <strong>後援会から届いたご案内ハガキ</strong>
+              <span class="sub">初回登録に、ハガキに記載された会員番号・氏名・ハガキ記載の4桁コードを使用します。</span>
+            </div>
+          </label>
+        </li>
+        <li>
+          <label class="check-label">
+            <input type="checkbox" class="req-check">
+            <div>
+              <strong>メールを受信できる端末</strong>
+              <span class="sub">メールアドレスに届くログインリンクを開いて本人確認します。迷惑メールフォルダもご確認ください。</span>
+            </div>
+          </label>
+        </li>
+        <li>
+          <label class="check-label">
+            <input type="checkbox" class="req-check">
+            <div>
+              <strong>連絡先とお振込み名義</strong>
+              <span class="sub">携帯電話番号と、銀行振込時に使用する名義をご入力いただきます。</span>
+            </div>
+          </label>
+        </li>
       </ul>
     </section>
 
@@ -214,18 +290,39 @@
         <li><div><strong>メールアドレスを入力してログイン</strong><span class="sub">届いたメール内のログインリンクを開いてください。</span></div></li>
         <li><div><strong>会員番号・氏名・4桁コードを初回登録</strong><span class="sub">ハガキに記載された内容をご確認ください。姓と名の間のスペースは不要です。</span></div></li>
         <li><div><strong>座席を選択</strong><span class="sub">１階・２階の座席図から、２席まで選択できます。車いす席も、選択可能な区画は指定できます。</span></div></li>
-        <li><div><strong>内容を確認して仮予約を確定</strong><span class="sub">最終確認画面では、選択した座席を<strong>１分間</strong>仮押さえします。時間内に確定してください。</span></div></li>
+        <li><div><strong>内容を確認して仮予約を確定</strong><span class="sub">最終確認画面では、選択した座席を<strong>最大２分間</strong>仮押さえします。時間内に確定してください。</span></div></li>
         <li><div><strong>今回のテストでは振込不要</strong><span class="sub">正式販売では改めてご案内します。<strong>今回のテスト申込みでは、銀行振込は絶対に行わないでください。</strong></span></div></li>
       </ol>
     </section>
 
     <section class="panel" aria-labelledby="notice-title">
       <h2 id="notice-title" class="section-title">ご注意ください</h2>
-      <ul class="rules">
-        <li>お申込みは、<strong>後援会員名簿に記載された氏名</strong>で行ってください。</li>
-        <li>１会員につき２枚までとし、重複したお申込みはできません。</li>
-        <li>最終確認の１分間が経過すると座席の仮押さえは解除されます。あらためてお選びください。</li>
-        <li>仮予約の完了画面や確認メールは、入場用の正式なチケットではありません。</li>
+      <p class="section-note">※すべての項目をご確認のうえチェックを入れてください</p>
+      <ul class="check-list">
+        <li>
+          <label class="check-label">
+            <input type="checkbox" class="req-check">
+            <div>お申込みは、<strong>送付したハガキの会員情報</strong>で行ってください。</div>
+          </label>
+        </li>
+        <li>
+          <label class="check-label">
+            <input type="checkbox" class="req-check">
+            <div>１つの会員番号につき１回、２枚までお申込みいただけます。同じメールアドレスで別の会員番号も登録できます。</div>
+          </label>
+        </li>
+        <li>
+          <label class="check-label">
+            <input type="checkbox" class="req-check">
+            <div>座席の仮押さえは最大２分間です。テスト受付の締切が先に来る場合は、締切時刻までに確定してください。</div>
+          </label>
+        </li>
+        <li>
+          <label class="check-label">
+            <input type="checkbox" class="req-check">
+            <div>仮予約の完了画面や確認メールは、入場用の正式なチケットではありません。</div>
+          </label>
+        </li>
       </ul>
       <div class="note" role="note" style="margin-top:19px">
         <strong>メールが届かない場合</strong>
@@ -235,12 +332,12 @@
 
     <section class="panel end" aria-labelledby="ready-title">
       <h2 id="ready-title" class="section-title">ご確認ありがとうございました</h2>
-      <p>準備と注意事項をご確認いただけましたら、下のボタンからテスト申込み画面へお進みください。</p>
-      <a class="cta" href="./reservation.html">
+      <p>準備と注意事項のすべてにチェックを入れていただきましたら、下のボタンからテスト申込み画面へお進みください。</p>
+      <div id="check-status" class="check-status" aria-live="polite">未確認の項目が残り 7 件あります</div>
+      <a id="proceed-btn" class="cta is-disabled" role="link" aria-disabled="true">
         テスト申込み画面へ進む
         <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7"/></svg>
       </a>
-      <p class="under-cta">12月9日（水）までのテスト申込み用です。<br>テスト中は銀行振込を行わないでください。<br>この案内ページでは氏名・メールアドレス等を収集しません。</p>
     </section>
   </main>
   <footer>
@@ -248,5 +345,35 @@
     <p>熊本県立熊本工業高等学校 吹奏楽部</p>
     <p>お問い合わせ：<a href="tel:0963832105">096-383-2105</a></p>
   </footer>
+
+  <script type="module">
+    import { watchTestDeadline } from './test-deadline.mjs';
+
+    const checks = Array.from(document.querySelectorAll('.req-check'));
+    const link = document.getElementById('proceed-btn');
+    const status = document.getElementById('check-status');
+    let closed = false;
+
+    function updateState() {
+      const remaining = checks.filter(check => !check.checked).length;
+      const ready = !closed && remaining === 0;
+      if (ready) link.href = './reservation.html';
+      else link.removeAttribute('href');
+      link.classList.toggle('is-disabled', !ready);
+      link.setAttribute('aria-disabled', String(!ready));
+      status.classList.toggle('is-ready', ready);
+      if (closed) {
+        link.textContent = 'テスト申込みの受付は終了しました';
+        status.textContent = '後援会先行販売は12月12日（土）10:00～18:00です。';
+      } else {
+        status.textContent = ready ? 'すべての項目を確認しました。申込み画面へお進みください。' :
+          `未確認の項目が残り ${remaining} 件あります`;
+      }
+    }
+    checks.forEach(check => check.addEventListener('change', updateState));
+    window.addEventListener('pageshow', updateState);
+    watchTestDeadline(() => { closed = true; updateState(); });
+    updateState();
+  </script>
 </body>
 </html>
