@@ -232,11 +232,11 @@
       <h2 id="announcement-title">チケット販売方法の変更について（お詫びとご案内）</h2>
       <p>電子チケットサービス「teket」のサービス停止が長期化していることに伴い、第63回熊工定期演奏会のチケット販売方法を変更することになりました。</p>
       <p>後援会員の皆さまには、販売方法の変更によりご不便とご心配をおかけしておりますことを、心よりお詫び申し上げます。</p>
-      <div class="test-period" aria-label="テスト申込み期間">
-        <strong>テスト申込みは 12月10日（木）18:00まで</strong>
-        <span>先行販売は12月12日（土）10:00～18:00となります。</span>
+      <div class="test-period" aria-label="先行販売の受付期間">
+        <strong>先行販売　12月12日（土）10:00〜18:00</strong>
+        <span>18:00に新しい仮押さえを締め切ります。</span>
       </div>
-      <p class="test-warning">現在の申込みはテストです。正式なチケット予約にはならず、座席の確保も保証されません。銀行振込は絶対に行わないでください。</p>
+      <p class="test-warning">18:00までに仮押さえが成立した方は、18:00を過ぎても、確認画面に表示された残り時間内に仮予約を確定できます。</p>
     </section>
 
     <section class="panel intro" aria-labelledby="intro-title">
@@ -291,7 +291,7 @@
         <li><div><strong>会員番号・氏名・4桁コードを初回登録</strong><span class="sub">ハガキに記載された内容をご確認ください。姓と名の間のスペースは不要です。</span></div></li>
         <li><div><strong>座席を選択</strong><span class="sub">１階・２階の座席図から、２席まで選択できます。車いす席も、選択可能な区画は指定できます。</span></div></li>
         <li><div><strong>内容を確認して仮予約を確定</strong><span class="sub">最終確認画面では、選択した座席を<strong>最大２分間</strong>仮押さえします。時間内に確定してください。</span></div></li>
-        <li><div><strong>今回のテストでは振込不要</strong><span class="sub">正式販売では改めてご案内します。<strong>今回のテスト申込みでは、銀行振込は絶対に行わないでください。</strong></span></div></li>
+        <li><div><strong>仮予約の受付番号を控える</strong><span class="sub">予約完了画面で受付番号と金額をご確認ください。</span></div></li>
       </ol>
     </section>
 
@@ -314,7 +314,7 @@
         <li>
           <label class="check-label">
             <input type="checkbox" class="req-check">
-            <div>座席の仮押さえは最大２分間です。テスト受付の締切が先に来る場合は、締切時刻までに確定してください。</div>
+            <div>仮押さえは成立した時点から最大2分間です。座席を選んだだけでは仮押さえになりません。</div>
           </label>
         </li>
         <li>
@@ -332,10 +332,10 @@
 
     <section class="panel end" aria-labelledby="ready-title">
       <h2 id="ready-title" class="section-title">ご確認ありがとうございました</h2>
-      <p>準備と注意事項のすべてにチェックを入れていただきましたら、下のボタンからテスト申込み画面へお進みください。</p>
+      <p>準備と注意事項のすべてにチェックを入れていただきましたら、下のボタンから先行予約画面へお進みください。</p>
       <div id="check-status" class="check-status" aria-live="polite">未確認の項目が残り 7 件あります</div>
       <a id="proceed-btn" class="cta is-disabled" role="link" aria-disabled="true">
-        テスト申込み画面へ進む
+        先行予約画面へ進む
         <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7"/></svg>
       </a>
     </section>
@@ -347,33 +347,37 @@
   </footer>
 
   <script type="module">
-    import { watchTestDeadline } from './test-deadline.mjs';
+    import { salePhase, watchSaleWindow } from './sale-window.mjs';
 
     const checks = Array.from(document.querySelectorAll('.req-check'));
     const link = document.getElementById('proceed-btn');
     const status = document.getElementById('check-status');
-    let closed = false;
+
 
     function updateState() {
       const remaining = checks.filter(check => !check.checked).length;
-      const ready = !closed && remaining === 0;
+      const phase = salePhase();
+      const finishing = phase === 'finishing';
+      const ready = finishing || (phase === 'open' && remaining === 0);
+      link.firstChild.textContent = finishing ? '仮押さえ済みの方はこちら' : '先行予約画面へ進む';
       if (ready) link.href = './reservation.html';
       else link.removeAttribute('href');
       link.classList.toggle('is-disabled', !ready);
       link.setAttribute('aria-disabled', String(!ready));
       status.classList.toggle('is-ready', ready);
-      if (closed) {
-        link.textContent = 'テスト申込みの受付は終了しました';
-        status.textContent = '後援会先行販売は12月12日（土）10:00～18:00です。';
+      if (phase === 'before') {
+        status.textContent = '受付は12月12日（土）10:00からです。';
+      } else if (phase === 'closed') {
+        status.textContent = '先行販売の受付は終了しました。';
+      } else if (finishing) {
+        status.textContent = '新しい仮押さえは終了しました。すでに仮押さえした方は残り時間内に確定してください。';
       } else {
         status.textContent = ready ? 'すべての項目を確認しました。申込み画面へお進みください。' :
           `未確認の項目が残り ${remaining} 件あります`;
       }
     }
     checks.forEach(check => check.addEventListener('change', updateState));
-    window.addEventListener('pageshow', updateState);
-    watchTestDeadline(() => { closed = true; updateState(); });
-    updateState();
+    watchSaleWindow(updateState);
   </script>
 </body>
 </html>
